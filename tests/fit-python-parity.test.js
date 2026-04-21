@@ -6,9 +6,11 @@
 
 import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { hoffmannLoss, optimalAllocation } from "../js/fit-math.js";
 
+const __dirname = dirname(fileURLToPath(import.meta.url));
 const GRID_PATH = resolve(__dirname, "..", "data", "grid.json");
 
 describe("python/js fit parity", () => {

@@ -26,10 +26,12 @@ export default [
         Date: "readonly",
         setTimeout: "readonly",
         clearTimeout: "readonly",
+        getComputedStyle: "readonly",
+        EventTarget: "readonly",
       },
     },
     rules: {
-      "no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_|err2" }],
+      "no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_|KEYS", caughtErrorsIgnorePattern: "^_|err2" }],
       "no-undef": "error",
       "semi": ["error", "always"],
       "no-var": "error",
