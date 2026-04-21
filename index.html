@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chinchilla Lite, Hoffmann Scaling Laws Reproduced in the Browser</title>
+    <meta name="description" content="An interactive reproduction of the Hoffmann et al. 2022 scaling laws for language models. Fits the power-law form L = E + A/N^alpha + B/D^beta to a 3 by 3 grid of runs and renders the compute-optimal frontier in real time." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/components.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header" role="banner">
+      <div class="site-header__inner">
+        <a class="brand" href="#main" aria-label="Chinchilla Lite home">
+          <span class="brand__mark" aria-hidden="true"></span>
+          <span class="brand__name">Chinchilla Lite <span>by Pablo Williams</span></span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="#summary">Fit</a>
+          <a href="#visualisation">Explore</a>
+          <a href="#credits">About</a>
+          <button id="export-json" type="button" class="btn btn--ghost">Export JSON</button>
+          <button id="theme-toggle" type="button" class="btn btn--icon btn--ghost" aria-pressed="false" aria-label="Switch theme">☀</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section class="hero" aria-labelledby="hero-heading">
+        <span class="hero__eyebrow">Scaling Laws · Compute-Optimal Training</span>
+        <h1 id="hero-heading">Hoffmann Scaling Laws in Your Browser</h1>
+        <p class="hero__lede">
+          <strong>Chinchilla Lite</strong> reproduces the Hoffmann et al. 2022 compute-optimal allocation rule end-to-end on a laptop-scale nine-run grid. A Python driver fits the parametric loss surface <code>L(N, D) = E + A&nbsp;/&nbsp;N<sup>α</sup> + B&nbsp;/&nbsp;D<sup>β</sup></code>, writes the coefficients to <code>data/grid.json</code>, and this page reads them back and re-derives the compute-optimal frontier interactively. The same fit is reused across every panel so every number you see traces to one source of truth.
+        </p>
+
+        <div class="hero__grid">
+          <section id="summary" class="card" aria-labelledby="summary-heading">
+            <h2 id="summary-heading" class="card__label">Fit summary</h2>
+            <dl class="kpi-grid kpi-grid--compact">
+              <div class="kpi"><dt>alpha (model exponent)</dt><dd><span id="summary-alpha">—</span> <span class="kpi__ci" id="summary-alpha-ci">—</span></dd></div>
+              <div class="kpi"><dt>beta (token exponent)</dt><dd><span id="summary-beta">—</span> <span class="kpi__ci" id="summary-beta-ci">—</span></dd></div>
+              <div class="kpi"><dt>Irreducible loss E</dt><dd id="summary-E">—</dd></div>
+              <div class="kpi"><dt>R² on log-loss</dt><dd id="summary-r2">—</dd></div>
+              <div class="kpi kpi--wide"><dt>Source</dt><dd id="summary-source">—</dd></div>
+            </dl>
+            <p class="card__hint">Confidence intervals are 5th and 95th percentiles of a 200-sample bootstrap over the nine runs.</p>
+          </section>
+
+          <aside class="hero__aside" aria-labelledby="status-heading">
+            <div class="card">
+              <h2 id="status-heading" class="card__label">Status</h2>
+              <div class="progress-row">
+                <label class="visually-hidden" for="load-progress">Grid load progress</label>
+                <progress id="load-progress" max="100" aria-valuetext="Idle"></progress>
+                <span id="load-meter" class="progress-meter" aria-hidden="true">Idle</span>
+              </div>
+              <div id="live-polite" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+              <div id="live-assertive" class="visually-hidden" role="alert" aria-live="assertive" aria-atomic="true"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="visualisation" aria-labelledby="vis-heading" class="vis">
+        <div class="vis__header">
+          <h2 id="vis-heading">Explore the fit</h2>
+          <p class="vis__lede">Six panels, one data payload. Tab between them with the arrow keys; each panel carries both a chart and a tabular mirror so the exploration is identical for sighted and screen-reader users.</p>
+        </div>
+
+        <div id="panel-tabs-root" class="tabs">
+          <div role="tablist" aria-label="Visualisation panels" class="tablist">
+            <button role="tab" id="tab-scatter" aria-controls="panel-scatter-wrap" aria-selected="true" tabindex="0">IsoFLOP scatter</button>
+            <button role="tab" id="tab-contour" aria-controls="panel-contour-wrap" aria-selected="false" tabindex="-1">Loss contour</button>
+            <button role="tab" id="tab-slider" aria-controls="panel-slider-wrap" aria-selected="false" tabindex="-1">Compute budget</button>
+            <button role="tab" id="tab-curves" aria-controls="panel-curves-wrap" aria-selected="false" tabindex="-1">Loss curves</button>
+            <button role="tab" id="tab-table" aria-controls="panel-table-wrap" aria-selected="false" tabindex="-1">Results table</button>
+            <button role="tab" id="tab-residuals" aria-controls="panel-residuals-wrap" aria-selected="false" tabindex="-1">Residuals</button>
+          </div>
+
+          <div role="tabpanel" id="panel-scatter-wrap" aria-labelledby="tab-scatter" tabindex="0">
+            <h3 id="isoflop-title">Final loss vs. parameter count</h3>
+            <p id="isoflop-desc" class="panel__caption">Each marker is one run. Shape and colour jointly encode the token budget, so the chart reads without colour vision. Use Tab to focus individual points; each point announces its configuration and final loss.</p>
+            <div id="panel-scatter" class="panel"></div>
+          </div>
+
+          <div role="tabpanel" id="panel-contour-wrap" aria-labelledby="tab-contour" tabindex="0" hidden>
+            <h3>Predicted loss surface and compute-optimal frontier</h3>
+            <p class="panel__caption">A predicted-loss colour field across the (N, D) plane derived from the fitted coefficients. The overlaid line is the compute-optimal frontier from 10<sup>19</sup> to 10<sup>22</sup> FLOPs. A 5 by 5 tabular mirror of the same surface follows below the figure.</p>
+            <div id="panel-contour" class="panel"></div>
+          </div>
+
+          <div role="tabpanel" id="panel-slider-wrap" aria-labelledby="tab-slider" tabindex="0" hidden>
+            <h3>Compute-optimal allocation at a chosen budget</h3>
+            <p class="panel__caption">Drag the slider or press the arrow keys to pick a budget in log10 FLOPs. Arrow keys move by one decile; the slider is lined up with the seven preset ticks baked into the grid. The predicted optimum updates live, announced politely to screen readers on every change.</p>
+            <div id="panel-slider" class="panel"></div>
+          </div>
+
+          <div role="tabpanel" id="panel-curves-wrap" aria-labelledby="tab-curves" tabindex="0" hidden>
+            <h3>Per-run training loss curves</h3>
+            <p class="panel__caption">One polyline per run, each with a distinct dash pattern so the panel is legible in monochrome. Each line is keyboard-focusable and announces its configuration, final loss, and the number of logged steps.</p>
+            <div id="panel-curves" class="panel"></div>
+          </div>
+
+          <div role="tabpanel" id="panel-table-wrap" aria-labelledby="tab-table" tabindex="0" hidden>
+            <h3>Results table</h3>
+            <p class="panel__caption">All nine runs with observed loss, fit prediction, and residual. Column headers are buttons — click or press Enter to sort; the new ordering is announced via the polite region.</p>
+            <div id="panel-table" class="panel"></div>
+          </div>
+
+          <div role="tabpanel" id="panel-residuals-wrap" aria-labelledby="tab-residuals" tabindex="0" hidden>
+            <h3>Fit residuals</h3>
+            <p class="panel__caption">Observed minus predicted final loss. A zero line marks perfect agreement; vertical stems make the sign of each residual obvious without relying on colour. Focus a point to hear its observed value, prediction, and residual.</p>
+            <div id="panel-residuals" class="panel"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="method" class="method" aria-labelledby="method-heading">
+        <h2 id="method-heading">Method in one paragraph</h2>
+        <p>
+          We synthesise a nine-run grid across three parameter counts (1.2&nbsp;M, 4.8&nbsp;M, 19.2&nbsp;M) and three token counts (10&nbsp;M, 40&nbsp;M, 160&nbsp;M) drawn from a Hoffmann-form ground truth close to the published values, then refit the four free parameters on the log-loss using Nelder-Mead with a Huber loss. The fit normalises N by 10<sup>7</sup> and D by 10<sup>9</sup> for numerical stability and undoes the scaling on return, so the reported coefficients are in native units and line up directly with the ground truth. The same Python driver includes a real-training variant at <code>scripts/train_one.py</code> that trains a small transformer on TinyStories and writes the same JSON schema — either source works here.
+        </p>
+      </section>
+
+      <section id="credits" class="credits" aria-labelledby="credits-heading">
+        <h2 id="credits-heading">Credits and references</h2>
+        <ul class="credits__list">
+          <li>Hoffmann et al. 2022, <em>Training Compute-Optimal Large Language Models</em>, the source of the parametric loss form and the compute-optimal allocation rule.</li>
+          <li>Kaplan et al. 2020, <em>Scaling Laws for Neural Language Models</em>, the precursor work that motivated the extrapolation protocol.</li>
+          <li>Accessibility scaffolding follows the W3C ARIA Authoring Practices Guide tabs pattern and WCAG 2.2 AA targets.</li>
+          <li>Fonts: Inter (Rasmus Andersson) and JetBrains Mono (JetBrains), both under the SIL Open Font License.</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="site-footer" role="contentinfo">
+      <div class="site-footer__inner">
+        <span>Chinchilla Lite · MIT licence · 2026</span>
+        <span>All computation runs locally in your browser.</span>
+      </div>
+    </footer>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>

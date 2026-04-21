@@ -1,0 +1,21 @@
+{
+  "name": "chinchilla-lite",
+  "version": "1.0.0",
+  "description": "A laptop-scale reproduction of Chinchilla compute-optimal scaling laws on TinyStories.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8001",
+    "lint": "eslint 'js/**/*.js' 'tests/**/*.js' 'e2e/**/*.js'",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.0",
+    "@playwright/test": "1.48.0",
+    "eslint": "9.12.0",
+    "happy-dom": "15.7.4",
+    "playwright": "1.48.0",
+    "vitest": "2.1.3"
+  }
+}

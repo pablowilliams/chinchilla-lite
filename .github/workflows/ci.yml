@@ -1,0 +1,88 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  node:
+    name: Lint, vitest, Playwright
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - name: Install npm deps
+        run: npm ci || npm install
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Install Playwright chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright e2e
+        run: npm run test:e2e
+
+  python:
+    name: Grid determinism, figures, report
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install python deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt matplotlib reportlab
+      - name: Regenerate grid and diff
+        run: |
+          mv data/grid.json data/grid.committed.json
+          python scripts/generate_grid.py
+          python - <<'PY'
+          import json, sys
+          a = json.load(open("data/grid.committed.json"))
+          b = json.load(open("data/grid.json"))
+          assert a["meta"]["num_runs"] == b["meta"]["num_runs"], "run count mismatch"
+          max_delta = 0.0
+          for ra, rb in zip(a["runs"], b["runs"]):
+              assert ra["params"] == rb["params"] and ra["tokens"] == rb["tokens"], "grid shape mismatch"
+              d = abs(ra["final_loss"] - rb["final_loss"])
+              if d > max_delta:
+                  max_delta = d
+          print(f"max_delta={max_delta}")
+          assert max_delta < 1e-6, f"non-deterministic: max delta {max_delta}"
+          PY
+      - name: Restore committed grid
+        run: mv data/grid.committed.json data/grid.json
+      - name: Regenerate report figures
+        run: python scripts/generate_figures.py
+      - name: Rebuild academic PDF
+        run: python report/build_report.py
+      - name: Word count and dash scan
+        run: |
+          python - <<'PY'
+          import re, pathlib, sys
+          problems = []
+          for p in pathlib.Path(".").rglob("*"):
+              if not p.is_file():
+                  continue
+              if any(x in p.parts for x in (".git", "node_modules", "figures", ".venv")):
+                  continue
+              if p.suffix in (".pdf", ".png", ".jpg", ".jpeg", ".gif", ".woff", ".woff2"):
+                  continue
+              try:
+                  data = p.read_bytes()
+              except Exception:
+                  continue
+              if b"\xe2\x80\x93" in data or b"\xe2\x80\x94" in data:
+                  problems.append(str(p))
+          if problems:
+              print("DASHES FOUND:", problems)
+              sys.exit(1)
+          print("No em/en dashes in tracked files.")
+          PY

@@ -1,0 +1,6 @@
+[project]
+name = "chinchilla-lite"
+version = "1.0.0"
+description = "Laptop-scale scaling-laws reproduction with nanoGPT-style transformers on TinyStories."
+requires-python = ">=3.10"
+authors = [{ name = "Pablo Williams" }]
